@@ -1,0 +1,19 @@
+{
+  "name": "unihakka",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node --env-file-if-exists=.env.local scripts/dev.mjs",
+    "start": "node --env-file-if-exists=.env.local scripts/dev.mjs",
+    "test": "node --test tests/captions.test.mjs tests/v2.test.mjs tests/vercel.test.mjs",
+    "check:upstream": "node scripts/check-v2.mjs"
+  },
+  "dependencies": {
+    "@aihakkalab/agent-client": "file:vendor/aihakkalab-agent-client-0.1.0.tgz",
+    "livekit-client": "2.23.0"
+  },
+  "devDependencies": { "esbuild": "0.25.12" }
+}
