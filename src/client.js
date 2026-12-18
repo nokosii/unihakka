@@ -1,5 +1,6 @@
 import { createCaptionGateway } from './v2-client.mjs';
 import { pairedLines, visibleLines, appendFinal } from './captions.mjs';
+import { createTranscriptExport } from './transcript-export.mjs';
 const $ = id => document.getElementById(id);
 const stage = document.querySelector('.stage');
 const canvas = document.createElement('canvas').getContext('2d');
@@ -27,7 +28,8 @@ function render() {
     $(id).replaceChildren(...pairs.map(pair => { const line = pair[side]; const el = document.createElement('div'); el.className = 'line' + (line.partial ? ' partial' : ''); el.textContent = line.text || '\u00a0'; return el; }));
   }
   $('empty').hidden = pairs.length > 0; $('count').textContent = `${displayMode === 'both' ? '每側' : ''}最新 ${pairs.length} / 10 行`;
-
+  $('export').disabled = !entries.length && !draft.trim();
+  $('export').title = $('export').disabled ? '尚無字幕可匯出' : '匯出本次全部客語與華語文字對照（TXT）';
 }
 function queueTranslation(id, text) {
   if (translating.has(id)) return;
@@ -93,6 +95,23 @@ async function start() {
   finally { busy=false; $('start').disabled=false; }
 }
 $('start').addEventListener('click', start);
+$('export').addEventListener('click', () => {
+  if (!entries.length && !draft.trim()) return;
+  let url;
+  try {
+    const result = createTranscriptExport(entries, {draft});
+    // UTF-8 BOM keeps rare Hakka characters readable in Windows text editors.
+    const blob = new Blob(['\uFEFF', result.text], {type:'text/plain;charset=utf-8'});
+    url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href=url; link.download=result.filename; document.body.appendChild(link);
+    try { link.click(); } finally { link.remove(); }
+    const unfinished = result.counts.pending ? `尚有 ${result.counts.pending} 段翻譯中，可稍後重新匯出。` : '';
+    $('export-notice').textContent = `已產生文字檔，包含 ${result.counts.total} 段客華對照。${unfinished}`;
+  } catch {
+    $('export-notice').textContent = '匯出文字失敗，請稍後再試。';
+  } finally { if(url)setTimeout(()=>URL.revokeObjectURL(url),30000); }
+});
 for (const button of document.querySelectorAll('.mode-switch [data-mode]')) button.addEventListener('click', () => {
   displayMode = button.dataset.mode;
   stage.dataset.mode = displayMode;
@@ -103,7 +122,7 @@ for (const button of document.querySelectorAll('.mode-switch [data-mode]')) butt
   $('empty-hint').textContent = displayMode === 'both' ? '左側顯示客語，右側顯示華語譯文。' : '字幕會接續顯示在這裡。';
   render();
 });
-$('clear').addEventListener('click', () => { translationVersion++; translationQueue.length = 0; translating.clear(); for (const controller of translationControllers) controller.abort(); entries = []; draft = ''; render(); });
+$('clear').addEventListener('click', () => { translationVersion++; translationQueue.length = 0; translating.clear(); for (const controller of translationControllers) controller.abort(); entries = []; draft = ''; $('export-notice').textContent = ''; render(); });
 $('size').addEventListener('input', () => { fontSize = Number($('size').value); for (const id of ['lines','mandarin']) $(id).style.fontSize = fontSize + 'px'; $('size-value').value = String(fontSize); render(); });
 $('fullscreen').addEventListener('click', async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { $('error').textContent = '此瀏覽器無法開啟全螢幕，可改用瀏覽器的全螢幕功能。'; } });
 document.addEventListener('fullscreenchange', () => { $('fullscreen').textContent = document.fullscreenElement ? '離開全螢幕' : '全螢幕'; render(); });
